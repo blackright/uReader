@@ -11,7 +11,7 @@
     "requiresNativeProbe": true,
     "nativeProbeVerdict": "passed",
     "g0Verdict": "not_evaluated",
-    "evidenceSha256": "ca41188def41470bc5092bd594dae59081a19255012c6323c14fc9f00e9b1aec"
+    "evidenceSha256": "4ca41813d6cfbbe802f8d640dd68d701c6394e32095d64005ebf1b8616e7c764"
   },
   "voice": {
     "id": "ff_siwis",
@@ -26,11 +26,12 @@
     "channels": 1,
     "espeakSourceRevision": "4870adfa25b1a32b4361592f1be8a40337c58d6c",
     "espeakLoaderVersion": "0.2.4",
-    "modelSha256": "c57e9396efb43672bb8b4c8b5e267a9cbd6ba0ce22e36cfe38565e4125e22a45"
+    "modelSha256": "ea76e456c3decd100c30c73a3a66de79c06a89cb819bdbae76e8ef649274f741"
   },
+  "downloadBaseUrl": "https://huggingface.co/jasonokoka/ureader-kokoro-siwis/resolve/577da86fa5df89ff1772d1e799bce8130c0d2f5c/",
   "limits": {
     "maxBundleBytes": 536870912,
-    "maxDownloadBytes": 0
+    "maxDownloadBytes": 536870912
   },
   "localInstallation": {
     "enabled": true,
@@ -46,12 +47,12 @@
     {
       "relativePath": "espeak-data.zip",
       "byteSize": 9207312,
-      "sha256": "829bf0c430dedeb3d6ed80433dc36067ee15db0c0b579188b3988938f77fea0a"
+      "sha256": "9a34d32eb166bfc538573a31e7e4822ac2077fb9b76afb3c2bc62d2f83f77f94"
     },
     {
       "relativePath": "kokoro.onnx",
-      "byteSize": 325563292,
-      "sha256": "c57e9396efb43672bb8b4c8b5e267a9cbd6ba0ce22e36cfe38565e4125e22a45"
+      "byteSize": 325558074,
+      "sha256": "ea76e456c3decd100c30c73a3a66de79c06a89cb819bdbae76e8ef649274f741"
     },
     {
       "relativePath": "siwis.f32",

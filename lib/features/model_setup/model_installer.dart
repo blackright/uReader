@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -13,6 +14,37 @@ abstract interface class LocalBundleSource {
   Future<bool> chooseFolder();
   Stream<List<int>> readFile(String name);
   Future<void> close();
+}
+
+class HttpBundleSource implements LocalBundleSource {
+  HttpBundleSource(this.baseUrl);
+  final Uri baseUrl;
+  HttpClient? _client;
+
+  @override
+  Future<bool> chooseFolder() async => true;
+
+  @override
+  Stream<List<int>> readFile(String name) async* {
+    final client = _client ??= HttpClient();
+    final uri = baseUrl.resolve(name);
+    if (uri.scheme != 'https') {
+      throw const AppError(ErrorCode.storageUnavailable);
+    }
+    final request = await client.getUrl(uri);
+    final response = await request.close();
+    if (response.statusCode != HttpStatus.ok) {
+      await response.drain<void>();
+      throw const AppError(ErrorCode.storageUnavailable);
+    }
+    yield* response;
+  }
+
+  @override
+  Future<void> close() async {
+    _client?.close(force: true);
+    _client = null;
+  }
 }
 
 enum ModelSetupState {
@@ -53,6 +85,7 @@ class ModelInstaller extends ChangeNotifier {
   int _revision = 0;
   bool _cancelled = false, _closed = false;
   Future<void>? _running;
+  LocalBundleSource? _activeSource;
   bool get busy => _running != null || gate.active;
   void _state(ModelSetupState value) {
     state = value;
@@ -84,13 +117,23 @@ class ModelInstaller extends ChangeNotifier {
   Future<void> cancel() async {
     _cancelled = true;
     try {
-      await source.close();
+      await (_activeSource ?? source).close();
     } catch (_) {
       /* Cancellation flag fences all later chunks. */
     }
   }
 
-  Future<void> install() {
+  Future<void> download() {
+    final baseUrl = catalog.downloadBaseUrl;
+    if (baseUrl == null) {
+      error = const AppError(ErrorCode.engineUnavailable);
+      _state(ModelSetupState.error);
+      return Future.value();
+    }
+    return install(overrideSource: HttpBundleSource(baseUrl));
+  }
+
+  Future<void> install({LocalBundleSource? overrideSource}) {
     if (_running != null) return _running!;
     if (!gate.enter()) {
       error = const AppError(ErrorCode.resourceInUse);
@@ -101,16 +144,19 @@ class ModelInstaller extends ChangeNotifier {
     _cancelled = false;
     error = null;
     copiedBytes = 0;
-    final future = _install();
+    final active = overrideSource ?? source;
+    _activeSource = active;
+    final future = _install(active);
     _running = future;
     return future.whenComplete(() {
       _running = null;
+      _activeSource = null;
       gate.leave();
       if (!_closed) notifyListeners();
     });
   }
 
-  Future<void> _install() async {
+  Future<void> _install(LocalBundleSource activeSource) async {
     JournalOperation? op;
     var published = false;
     try {
@@ -118,7 +164,7 @@ class ModelInstaller extends ChangeNotifier {
         throw const AppError(ErrorCode.engineUnavailable);
       }
       _state(ModelSetupState.choosing);
-      if (!await source.chooseFolder()) {
+      if (!await activeSource.chooseFolder()) {
         throw const AppError(ErrorCode.cancelled);
       }
       _check();
@@ -146,7 +192,7 @@ class ModelInstaller extends ChangeNotifier {
           await files.writeStagedStream(
             op.id,
             file.relativePath,
-            source.readFile(file.relativePath).map((chunk) {
+            activeSource.readFile(file.relativePath).map((chunk) {
               _check();
               copiedBytes += chunk.length;
               if (copiedBytes > catalog.totalBytes) {
@@ -190,7 +236,7 @@ class ModelInstaller extends ChangeNotifier {
       _state(ModelSetupState.error);
     } finally {
       try {
-        await source.close();
+        await activeSource.close();
       } catch (_) {
         /* No selected folder retained. */
       }

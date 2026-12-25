@@ -103,25 +103,23 @@ en page fixe ne font pas partie du profil pris en charge.
 
 ### 4. Activer la narration française
 
-**Le dépôt ne fournit pas actuellement de téléchargement public vérifié du bundle
-vocal prêt à installer.** Le guide permet de lancer et tester la lecture visuelle,
-mais ne permet pas encore à un nouvel utilisateur d’activer l’audio sans obtenir
-ou reconstruire le paquet exact. Le suivi de cette limitation est dans
-[l’issue #16](https://github.com/blackright/uReader/issues/16).
+Le bundle vocal Kokoro SIWIS vérifié par SHA-256 est hébergé publiquement sur
+Hugging Face (`jasonokoka/ureader-kokoro-siwis`, révision figée dans
+[kokoro-manifest.json](assets/models/kokoro-manifest.json)) et peut être installé
+directement depuis l’application :
 
-Si vous disposez déjà du bundle compatible :
+1. Ouvrez l’onglet **Voix** dans uReader.
+2. Appuyez sur **Télécharger la voix (335.5 Mo)** et confirmez le téléchargement.
+3. Attendez la fin du téléchargement, la vérification automatique des empreintes
+   SHA-256 et l’état **Voix française prête**.
+4. Testez avec **Ouvrir la préécoute**, ou ouvrez un livre français puis utilisez
+   **Écouter ici** (ou un appui long sur un mot/paragraphe). Une fois la voix
+   installée, la lecture et la narration fonctionnent hors ligne.
 
-1. Consultez le [catalogue Kokoro](assets/models/kokoro-manifest.json). Les cinq fichiers,
-   leur taille et leur SHA-256 doivent correspondre exactement ; ne remplacez pas
-   les graphes par d’autres modèles portant des noms semblables.
-2. Copiez les cinq fichiers dans un même sous-dossier du téléphone, par exemple
-   `Téléchargements/uReader-voice-kokoro`. Ne sélectionnez pas le dossier Téléchargements
-   lui-même si Android en interdit l’accès.
-3. Ouvrez **Voix → Installer depuis un dossier**. Entrez dans ce sous-dossier,
-   choisissez **Utiliser ce dossier**, puis autorisez l’accès.
-4. Attendez la copie, la vérification et l’annonce de l’installation terminée.
-5. Revenez dans un livre français. Utilisez **Écouter ici**, ou un appui long sur
-   un mot/paragraphe et l’action de départ proposée. Le player permet pause et arrêt.
+L’option **Installer depuis un dossier** reste disponible en secours hors ligne :
+copiez les cinq fichiers exacts de [kokoro-manifest.json](assets/models/kokoro-manifest.json)
+dans un sous-dossier du téléphone (ex. `Téléchargements/uReader-voice-kokoro`),
+puis sélectionnez ce dossier dans **Voix → Installer depuis un dossier**.
 
 Le profil Kokoro est un prototype **debug**, dont les preuves natives sont séparées
 de la qualification française complète. Il nécessite aussi le frontend eSpeak

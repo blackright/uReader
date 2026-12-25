@@ -56,6 +56,21 @@ class _ModelSetupScreenState extends State<ModelSetupScreen> {
         ),
       ) ??
       false;
+  Future<void> _download() async {
+    final catalog = widget.installer.catalog;
+    final sizeMb = (catalog.totalBytes / 1000000).toStringAsFixed(1);
+    if (!await _confirm(
+      'Télécharger ${catalog.voiceDisplayName} ?',
+      'La voix française ($sizeMb Mo) sera téléchargée depuis Hugging Face, vérifiée par SHA-256 et enregistrée dans le stockage privé pour une écoute 100 % hors ligne. ${catalog.licenseSummary}',
+    )) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _message = null);
+    await widget.installer.download();
+    if (mounted) _actionFocus.requestFocus();
+  }
+
   Future<void> _install() async {
     final catalog = widget.installer.catalog;
     if (!await _confirm(
@@ -201,17 +216,38 @@ class _ModelSetupScreenState extends State<ModelSetupScreen> {
               '${installer.copiedBytes} octets copiés sur ${installer.catalog.totalBytes}',
             ),
           ],
-          FilledButton(
-            focusNode: _actionFocus,
-            onPressed: busy || !installer.catalog.demonstrated
-                ? null
-                : _install,
-            child: Text(
-              installer.state == ModelSetupState.error
-                  ? 'Réessayer'
-                  : 'Installer depuis un dossier',
-            ),
-          ),
+          if (installer.state != ModelSetupState.ready) ...[
+            if (installer.catalog.canDownload) ...[
+              FilledButton(
+                focusNode: _actionFocus,
+                onPressed: busy || !installer.catalog.demonstrated
+                    ? null
+                    : _download,
+                child: Text(
+                  installer.state == ModelSetupState.error
+                      ? 'Réessayer le téléchargement'
+                      : 'Télécharger la voix (${(installer.catalog.totalBytes / 1000000).toStringAsFixed(1)} Mo)',
+                ),
+              ),
+              OutlinedButton(
+                onPressed: busy || !installer.catalog.demonstrated
+                    ? null
+                    : _install,
+                child: const Text('Installer depuis un dossier'),
+              ),
+            ] else
+              FilledButton(
+                focusNode: _actionFocus,
+                onPressed: busy || !installer.catalog.demonstrated
+                    ? null
+                    : _install,
+                child: Text(
+                  installer.state == ModelSetupState.error
+                      ? 'Réessayer'
+                      : 'Installer depuis un dossier',
+                ),
+              ),
+          ],
           if (installer.busy && installer.state != ModelSetupState.publishing)
             OutlinedButton(
               onPressed: () => unawaited(installer.cancel()),
@@ -219,7 +255,8 @@ class _ModelSetupScreenState extends State<ModelSetupScreen> {
             ),
           if (installer.state == ModelSetupState.ready &&
               widget.onPreview != null) ...[
-            OutlinedButton(
+            FilledButton(
+              focusNode: _actionFocus,
               onPressed: busy ? null : widget.onPreview,
               child: const Text('Ouvrir la préécoute'),
             ),

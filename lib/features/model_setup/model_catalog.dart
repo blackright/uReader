@@ -12,12 +12,15 @@ class ModelCatalog {
     this.totalBytes,
     this.demonstrated,
     this.notices,
+    this.downloadBaseUrl,
   );
   final List<int> embeddedBytes;
   final BundleDescriptor bundle;
   final int totalBytes;
   final bool demonstrated;
   final List<Object?> notices;
+  final Uri? downloadBaseUrl;
+  bool get canDownload => downloadBaseUrl != null;
   String get language => 'fr';
   String get voiceId =>
       ((jsonDecode(utf8.decode(embeddedBytes)) as Map)['voice'] as Map)['id']
@@ -96,12 +99,33 @@ class ModelCatalog {
               (m['voice'] as Map)['id'] != 'ff_siwis')) {
         throw const FormatException();
       }
+      final rawDownloadUrl = m['downloadBaseUrl'];
+      Uri? downloadBaseUrl;
+      if (rawDownloadUrl != null) {
+        if (rawDownloadUrl is! String) throw const FormatException();
+        final parsed = Uri.tryParse(rawDownloadUrl);
+        if (parsed == null ||
+            parsed.scheme != 'https' ||
+            parsed.host.isEmpty ||
+            !parsed.path.endsWith('/')) {
+          throw const FormatException();
+        }
+        downloadBaseUrl = parsed;
+      }
+      final maxDownloadBytes = limits['maxDownloadBytes'];
+      if (maxDownloadBytes is! int ||
+          maxDownloadBytes < 0 ||
+          (downloadBaseUrl == null && maxDownloadBytes != 0) ||
+          (downloadBaseUrl != null &&
+              (maxDownloadBytes == 0 ||
+                  maxDownloadBytes > (limits['maxBundleBytes'] as int)))) {
+        throw const FormatException();
+      }
       if (m['schemaVersion'] != 1 ||
           m['engineProtocolVersion'] != 1 ||
           m['language'] != 'fr' ||
           (m['voice'] as Map)['language'] != 'fr' ||
           (!preview && m['deliveryMode'] != 'local_g0_derivation') ||
-          limits['maxDownloadBytes'] != 0 ||
           (m['localInstallation'] as Map?)?['enabled'] != true) {
         throw const FormatException();
       }
@@ -156,6 +180,7 @@ class ModelCatalog {
                   )
             : (m['activationGate'] as Map)['g0Verdict'] == 'passed',
         List<Object?>.unmodifiable(m['licenseNotices'] as List),
+        downloadBaseUrl,
       );
     } catch (_) {
       throw const AppError(ErrorCode.modelIntegrityFailed);
