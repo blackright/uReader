@@ -56,6 +56,10 @@ void main() {
   const bookQuery = String.fromEnvironment("FLUENT_BOOK_QUERY");
   const testSeconds = int.fromEnvironment("FLUENT_SECONDS", defaultValue: 0);
   const startAtChapterTail = bool.fromEnvironment("FLUENT_CHAPTER_TAIL");
+  const manifestAsset = String.fromEnvironment(
+    "FLUENT_MANIFEST",
+    defaultValue: "assets/models/kokoro-manifest.json",
+  );
   testWidgets('generate ahead during actual continuous playback', (
     tester,
   ) async {
@@ -73,11 +77,10 @@ void main() {
       );
       final files = await PrivateFileStore.open(root);
       final cache = AudioCache(files);
-      final bytes = await rootBundle.load('assets/models/manifest.json');
+      final bytes = await rootBundle.load(manifestAsset);
       final catalog = ModelCatalog.fromBytes(
         bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
       );
-      expect(catalog.alignmentAvailable, isTrue);
       var generatedMs = 0, generated = 0, clockSamples = 0;
       final elapsed = Stopwatch()..start();
       final trace = <Map<String, Object?>>[];
@@ -112,7 +115,9 @@ void main() {
               }
               return event;
             }),
-        alignmentProvider: const AttentionAlignmentProvider(enabled: true),
+        alignmentProvider: AttentionAlignmentProvider(
+          enabled: catalog.alignmentAvailable,
+        ),
         onPublished: (key, request, output, bundle) async {
           generated++;
           generatedMs += output.durationMs;
@@ -126,6 +131,8 @@ void main() {
       final player = _ObservedPlayer(cache, record);
       AudioInterruptionPolicy? interruptions;
       final owner = PlaybackCoordinator(
+        voiceId: catalog.voiceId,
+        bundleId: catalog.bundle.id,
         speech: speech,
         player: player,
         segmenter: SpeechSegmenter((text) async {
