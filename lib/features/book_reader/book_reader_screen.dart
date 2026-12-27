@@ -35,12 +35,14 @@ class BookReaderScreen extends StatefulWidget {
     this.controller,
     this.onOpenPlayer,
     this.onPresentationChanged,
+    this.onCorrectPronunciation,
   });
   final Book book;
   final BookContentSource content;
   final BookReaderController? controller;
   final VoidCallback? onOpenPlayer;
   final VoidCallback? onPresentationChanged;
+  final Future<void> Function(String word)? onCorrectPronunciation;
   @override
   State<BookReaderScreen> createState() => _BookReaderScreenState();
 }
@@ -549,6 +551,7 @@ class _BookReaderScreenState extends State<BookReaderScreen>
         canListen:
             reader.playback != null &&
             reader.narrationLanguage != NarrationLanguage.unsupported,
+        onCorrectPronunciation: widget.onCorrectPronunciation,
       );
       if (mounted) _passageFocus.requestFocus();
       if (chosen != null && mounted) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../domain/word_selection.dart';
 import 'word_selection_source.dart';
 
@@ -24,6 +26,7 @@ abstract final class ParagraphActions {
     WordSelection? word,
     bool canListen = true,
     Future<String> Function(BookLocator)? onBookmark,
+    Future<void> Function(String word)? onCorrectPronunciation,
   }) async {
     final chosen =
         at ??
@@ -93,6 +96,18 @@ abstract final class ParagraphActions {
                             ),
                       child: const Text('Commencer à partir d’ici'),
                     ),
+                    if (onCorrectPronunciation != null)
+                      TextButton.icon(
+                        icon: const Icon(Icons.record_voice_over_outlined),
+                        label: const Text('Corriger la prononciation'),
+                        onPressed: saving || selecting
+                            ? null
+                            : () {
+                                final text = selectedWord!.text;
+                                Navigator.pop(dialog);
+                                unawaited(onCorrectPronunciation(text));
+                              },
+                      ),
                   ],
                   TextButton(
                     onPressed: saving || selecting
@@ -104,6 +119,7 @@ abstract final class ParagraphActions {
                                 dialog,
                                 source,
                                 chosen,
+                                onCorrectPronunciation: onCorrectPronunciation,
                               );
                               if (dialog.mounted && result != null) {
                                 setLocal(() => selectedWord = result);
@@ -190,8 +206,9 @@ abstract final class ParagraphActions {
   static Future<WordSelection?> chooseWord(
     BuildContext context,
     ParagraphNavigationSource source,
-    BookLocator at,
-  ) async {
+    BookLocator at, {
+    Future<void> Function(String word)? onCorrectPronunciation,
+  }) async {
     var block = await source.block(at.key, at.blockId);
     final range = await source.paragraphAt(at);
     if (!context.mounted) return null;
@@ -237,6 +254,19 @@ abstract final class ParagraphActions {
                           (match.end + 55).clamp(0, block.text.length),
                         ),
                       ),
+                      trailing: onCorrectPronunciation == null
+                          ? null
+                          : IconButton(
+                              tooltip: 'Corriger la prononciation',
+                              icon: const Icon(Icons.record_voice_over_outlined),
+                              onPressed: busy
+                                  ? null
+                                  : () {
+                                      final word = match.group(0)!;
+                                      Navigator.pop(sheet);
+                                      unawaited(onCorrectPronunciation(word));
+                                    },
+                            ),
                       onTap: busy
                           ? null
                           : () async {

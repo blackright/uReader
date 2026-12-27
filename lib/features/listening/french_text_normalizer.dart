@@ -1,3 +1,5 @@
+import '../../domain/pronunciation_lexicon.dart';
+
 /// Local, conservative speech preparation. Never rewrites the displayed source.
 class FrenchTextNormalizer {
   const FrenchTextNormalizer();
@@ -36,7 +38,12 @@ class FrenchTextNormalizer {
   );
   static final _identifier = RegExp(r'[\p{L}\p{N}_]', unicode: true);
 
-  NormalizedFrenchText normalize(String source, {int maxSourceUnits = 4096}) {
+  NormalizedFrenchText normalize(
+    String source, {
+    int maxSourceUnits = 4096,
+    PronunciationLexicon? lexicon,
+    String? bookId,
+  }) {
     if (maxSourceUnits < 1 ||
         maxSourceUnits > 8192 ||
         source.length > maxSourceUnits) {
@@ -56,11 +63,11 @@ class FrenchTextNormalizer {
     }
     final output = StringBuffer();
     final spans = <SpeechTextSpan>[];
-    void append(int start, int end, String text) {
+    void append(int start, int end, String text, {bool forceReplaced = false}) {
       if (start == end) return;
       final speechStart = output.length;
       output.write(text);
-      final replaced = text != source.substring(start, end);
+      final replaced = forceReplaced || text != source.substring(start, end);
       if (!replaced && spans.isNotEmpty && !spans.last.replaced) {
         final previous = spans.removeLast();
         spans.add(
@@ -79,25 +86,53 @@ class FrenchTextNormalizer {
       );
     }
 
-    var cursor = 0;
-    for (final match in _candidate.allMatches(source)) {
-      append(cursor, match.start, source.substring(cursor, match.start));
-      final raw = match.group(0)!;
-      final attached =
-          (match.start > 0 &&
-              _identifier.hasMatch(
-                source.substring(match.start - 1, match.start),
-              )) ||
-          (match.end < source.length &&
-              _identifier.hasMatch(source.substring(match.end, match.end + 1)));
-      append(
-        match.start,
-        match.end,
-        attached ? raw : _replace(raw, source.substring(match.end)),
-      );
-      cursor = match.end;
+    void normalizeSegment(int segStart, int segEnd) {
+      if (segStart >= segEnd) return;
+      final segment = source.substring(segStart, segEnd);
+      var cursor = 0;
+      for (final match in _candidate.allMatches(segment)) {
+        append(
+          segStart + cursor,
+          segStart + match.start,
+          segment.substring(cursor, match.start),
+        );
+        final raw = match.group(0)!;
+        final absStart = segStart + match.start;
+        final absEnd = segStart + match.end;
+        final attached =
+            (absStart > 0 &&
+                _identifier.hasMatch(source.substring(absStart - 1, absStart))) ||
+            (absEnd < source.length &&
+                _identifier.hasMatch(source.substring(absEnd, absEnd + 1)));
+        append(
+          absStart,
+          absEnd,
+          attached ? raw : _replace(raw, source.substring(absEnd)),
+        );
+        cursor = match.end;
+      }
+      append(segStart + cursor, segEnd, segment.substring(cursor));
     }
-    append(cursor, source.length, source.substring(cursor));
+
+    final lexMatches = lexicon == null || lexicon.isEmpty
+        ? const <LexiconMatch>[]
+        : lexicon.findMatches(source, bookId: bookId);
+    if (lexMatches.isEmpty) {
+      normalizeSegment(0, source.length);
+    } else {
+      var cursor = 0;
+      for (final match in lexMatches) {
+        normalizeSegment(cursor, match.start);
+        append(
+          match.start,
+          match.end,
+          match.replacement,
+          forceReplaced: true,
+        );
+        cursor = match.end;
+      }
+      normalizeSegment(cursor, source.length);
+    }
     return NormalizedFrenchText._(source, output.toString(), spans);
   }
 

@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../../domain/app_error.dart';
 import '../../domain/content.dart';
 import '../../domain/ports.dart';
+import '../../domain/pronunciation_lexicon.dart';
 import '../../domain/storage.dart';
 import '../../features/listening/french_text_normalizer.dart';
 import '../../features/listening/prepared_text_map.dart';
@@ -25,6 +26,7 @@ class PlatformSpeechEngine implements SpeechEngine {
     Stream<dynamic>? nativeEvents,
     this.onPublished,
     this.alignmentProvider,
+    this.lexiconProvider,
   }) : _commands =
            commands ?? const MethodChannel(SpeechMessage.commandChannel),
        _audio = audio ?? const MethodChannel('com.ureader.prototype/audio/v1') {
@@ -49,6 +51,7 @@ class PlatformSpeechEngine implements SpeechEngine {
   }
   final AudioCache cache;
   final AlignmentProvider? alignmentProvider;
+  final PronunciationLexicon Function()? lexiconProvider;
   bool _alignmentNegotiated = false;
   final Future<void> Function(
     String,
@@ -161,6 +164,9 @@ class PlatformSpeechEngine implements SpeechEngine {
     ]),
     normalizerVersion: FrenchTextNormalizer.version,
     owner: request.bookOwner,
+    lexiconVersion: lexiconProvider?.call().versionDigest(
+      bookId: request.bookOwner?.id ?? request.start.textId,
+    ),
   );
 
   @override

@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../domain/app_error.dart';
+import '../domain/content.dart';
 import '../features/model_setup/model_setup_screen.dart';
+import '../features/model_setup/pronunciation_lexicon_screen.dart';
 import '../features/demo_reader/demo_reader_screen.dart';
 import '../features/library/library_controller.dart';
 import '../features/library/book_import_controller.dart';
@@ -88,6 +90,67 @@ class _PrototypeAppState extends State<PrototypeApp> {
     super.dispose();
   }
 
+  Future<void> _previewPronunciation(
+    BuildContext ctx,
+    AppDependencies deps,
+    String text,
+  ) async {
+    final playback = deps.playback;
+    if (playback == null) {
+      if (ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(
+            content: Text('La voix française n’est pas encore prête.'),
+          ),
+        );
+      }
+      return;
+    }
+    await playback.play(
+      DemoText(
+        id: 'lexicon-preview',
+        corpusVersion: 1,
+        title: 'Aperçu',
+        language: 'fr',
+        passages: [
+          Passage(
+            id: 'p1',
+            textId: 'lexicon-preview',
+            ordinal: 0,
+            text: text,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _correctPronunciation(
+    BuildContext ctx,
+    AppDependencies deps,
+    Book book,
+    String word,
+  ) async {
+    final saved = await showPronunciationRuleDialog(
+      ctx,
+      initialSource: word,
+      initialBookId: book.key.id,
+      books: _library?.books ?? [book],
+      onPreviewText: (text) => _previewPronunciation(ctx, deps, text),
+    );
+    if (saved != null) {
+      await deps.lexiconStore.upsert(saved);
+      if (ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Règle enregistrée : « ${saved.source} » → « ${saved.replacement} ».',
+            ),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _openHeard(
     BuildContext ctx,
     Book book,
@@ -113,6 +176,8 @@ class _PrototypeAppState extends State<PrototypeApp> {
           controller: reader,
           onOpenPlayer: () => _openPlayer(ctx),
           onPresentationChanged: _appearanceChanged,
+          onCorrectPronunciation: (word) =>
+              _correctPronunciation(ctx, deps, book, word),
         ),
       ),
     );
@@ -170,6 +235,13 @@ class _PrototypeAppState extends State<PrototypeApp> {
                           book: book,
                           onOpenPlayer: () => _openPlayer(context),
                           onPresentationChanged: _appearanceChanged,
+                          onCorrectPronunciation: (word) =>
+                              _correctPronunciation(
+                                context,
+                                snapshot.data!,
+                                book,
+                                word,
+                              ),
                           controller: snapshot.data!.createBookReader(book),
                           content: snapshot.data!.bookContent,
                         ),
@@ -186,6 +258,19 @@ class _PrototypeAppState extends State<PrototypeApp> {
                       : ModelSetupScreen(
                           installer: snapshot.data!.models!,
                           removal: snapshot.data!.modelRemoval,
+                          onOpenLexicon: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => PronunciationLexiconScreen(
+                                store: snapshot.data!.lexiconStore,
+                                books: _library?.books ?? const [],
+                                onPreviewText: (text) => _previewPronunciation(
+                                  context,
+                                  snapshot.data!,
+                                  text,
+                                ),
+                              ),
+                            ),
+                          ),
                           onPreview: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(
                               builder: (_) => Scaffold(

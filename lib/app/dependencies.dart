@@ -38,6 +38,7 @@ import '../infrastructure/database/prototype_database.dart';
 import '../infrastructure/diagnostics/safe_diagnostics.dart';
 import '../infrastructure/files/operation_reconciler.dart';
 import '../infrastructure/files/private_file_store.dart';
+import '../infrastructure/files/pronunciation_lexicon_store.dart';
 import '../infrastructure/speech/speech_messages.dart';
 
 import '../domain/books.dart';
@@ -83,11 +84,13 @@ class AppDependencies {
     required this.bookImporter,
     required this.normalizeBookKey,
     required this.bookRecoveryIssues,
+    required this.lexiconStore,
   });
   final PrototypeDatabase database;
   final ModelInstaller? models;
   final ModelRemovalService modelRemoval;
   final PrivateFileStore files;
+  final PronunciationLexiconStore lexiconStore;
   ReportRepository get reports => ReportRepository(files.root);
   final SpeechEngine speech;
   final AppClock clock;
@@ -285,6 +288,10 @@ class AppDependencies {
           gate: modelGate,
         ).run(catalog);
       }
+      final lexiconStore = PronunciationLexiconStore(
+        File(p.join(root.path, 'lexicon', 'pronunciation_rules.json')),
+      );
+      await lexiconStore.load();
       SpeechEngine speech = UnavailableSpeechEngine();
       PlaybackCoordinator? playback;
       SystemAudioHandler? systemAudio;
@@ -298,6 +305,7 @@ class AppDependencies {
           alignmentProvider: AttentionAlignmentProvider(
             enabled: catalog?.alignmentAvailable ?? false,
           ),
+          lexiconProvider: () => lexiconStore.lexicon,
         );
         ContentKey? audioBookKey;
         var audioBookRevision = 0;
@@ -309,7 +317,10 @@ class AppDependencies {
             bundleId: catalog?.bundle.id ?? 'fr-official-aligned',
             speech: engine,
             player: LocalSegmentPlayer(cache),
-            segmenter: SpeechSegmenter(engine.tokenCount),
+            segmenter: SpeechSegmenter(
+              engine.tokenCount,
+              lexiconProvider: () => lexiconStore.lexicon,
+            ),
             discardAudio: cache.retainForReplay,
             releaseAudioBatch: (_) => cache.trimReplay(),
             holdPreparedAudio: (key) async {
@@ -442,6 +453,7 @@ class AppDependencies {
         bookImporter: bookImporter,
         normalizeBookKey: normalizeBookKey,
         bookRecoveryIssues: List.unmodifiable(bookIssues),
+        lexiconStore: lexiconStore,
       );
     } catch (_) {
       await db.close();
@@ -461,6 +473,7 @@ class AppDependencies {
     await bookPositions.flush();
     await bookPreferences.flush();
     reader.dispose();
+    lexiconStore.dispose();
     await modelRemoval.close();
     await models?.close();
     await interruptions?.close();

@@ -1,6 +1,7 @@
 import 'prepared_text_map.dart';
 import '../../domain/app_error.dart';
 import '../../domain/content.dart';
+import '../../domain/pronunciation_lexicon.dart';
 import 'french_text_normalizer.dart';
 
 class SpeechSegment {
@@ -17,8 +18,9 @@ class SpeechSegment {
 }
 
 class SpeechSegmenter {
-  const SpeechSegmenter(this.countTokens);
+  const SpeechSegmenter(this.countTokens, {this.lexiconProvider});
   final Future<int> Function(String) countTokens;
+  final PronunciationLexicon Function()? lexiconProvider;
 
   /// Incremental production from a single bounded canonical passage.
   Stream<SpeechSegment> streamPassage({
@@ -34,6 +36,8 @@ class SpeechSegmenter {
     final normalized = const FrenchTextNormalizer().normalize(
       source,
       maxSourceUnits: 8192,
+      lexicon: lexiconProvider?.call(),
+      bookId: textId,
     );
     final ends = <int>[];
     for (final span in normalized.spans) {
