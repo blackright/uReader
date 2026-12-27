@@ -190,5 +190,30 @@ void main() {
       await reloaded.remove('r1');
       expect(reloaded.rules, isEmpty);
     });
+
+    test('built-in French rules apply by default and are overridden by user rules', () {
+      final builtInOnly = PronunciationLexicon(const [], includeBuiltIns: true);
+      final resBuiltIn = const FrenchTextNormalizer().normalize(
+        'Un bon week-end avec un oignon.',
+        lexicon: builtInOnly,
+      );
+      expect(resBuiltIn.speech, 'Un bon ouik-ènde avec un ognon.');
+
+      final withUserOverride = PronunciationLexicon(
+        [
+          PronunciationRule(
+            id: 'u1',
+            source: 'week-end',
+            replacement: 'wik-end',
+          ),
+        ],
+        includeBuiltIns: true,
+      );
+      final resOverride = const FrenchTextNormalizer().normalize(
+        'Un bon week-end avec un oignon.',
+        lexicon: withUserOverride,
+      );
+      expect(resOverride.speech, 'Un bon wik-end avec un ognon.');
+    });
   });
 }

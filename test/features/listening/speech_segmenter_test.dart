@@ -20,7 +20,7 @@ void main() {
       final segments = await segmenter.segment(text);
       expect(segments.map((s) => s.source).join(), source);
       expect(segments.last.end.offsetUtf16, source.length);
-      expect(segments.last.synthesis.endsWith('!'), isTrue);
+      expect(segments.last.synthesis.endsWith('! »'), isTrue);
     },
   );
   test('Couverture contiguë de tous les passages des dix textes', () async {
@@ -39,8 +39,10 @@ void main() {
           reason: passage.id,
         );
         var offset = 0;
-        for (final part in parts) {
+        for (var i = 0; i < parts.length; i++) {
+          final part = parts[i];
           expect(part.start.offsetUtf16, offset);
+          expect(part.isPassageEnd, i == parts.length - 1);
           offset = part.end.offsetUtf16;
         }
         expect(offset, passage.text.length);
@@ -81,7 +83,7 @@ void main() {
     expect(parts.single.source, source);
     expect(
       parts.single.synthesis,
-      'Réponse, oui, les documents utiles, le reste peut attendre.',
+      'Réponse: oui, les documents utiles; le reste peut attendre.',
     );
     expect(parts.map((s) => s.source).join(), source);
   });

@@ -826,6 +826,7 @@ class PlaybackCoordinator extends ChangeNotifier {
         voiceId: voiceId,
         bundleId: bundleId,
         bookOwner: _book?.key,
+        isPassageEnd: segment.isPassageEnd,
       ),
     );
   }

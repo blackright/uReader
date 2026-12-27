@@ -13,12 +13,17 @@ class PunctuatedAudio {
 
 /// Experimental minimum terminal quiet, without deleting or rewriting speech PCM.
 class PunctuationAudio {
-  static const version = 'punctuation-tail-v1';
+  static const version = 'punctuation-tail-v2';
 
-  static int pauseMs(String source) {
+  static int pauseMs(String source, {bool isPassageEnd = false}) {
     final end = source.replaceAll(RegExp(r'[\s»”"\u0027’\]\)]+$'), '');
-    if (RegExp(r'[.!?]$').hasMatch(end)) return 350;
-    if (RegExp(r'[;:]$').hasMatch(end)) return 220;
+    if (end.endsWith('…') || end.endsWith('...')) {
+      return isPassageEnd ? 600 : 420;
+    }
+    if (RegExp(r'[.!?]$').hasMatch(end)) {
+      return isPassageEnd ? 550 : 350;
+    }
+    if (RegExp(r'[;:—–]$').hasMatch(end)) return 220;
     if (end.endsWith(',')) return 120;
     return 0;
   }
@@ -26,11 +31,13 @@ class PunctuationAudio {
   static PunctuatedAudio apply(
     Uint8List bytes,
     SpeechOutput output,
-    String source,
-  ) {
+    String source, {
+    bool isPassageEnd = false,
+  }) {
     AudioCache.validate(bytes, output);
     final samples = (bytes.length - 44) ~/ 2;
-    final desired = pauseMs(source) * output.sampleRate ~/ 1000;
+    final desired =
+        pauseMs(source, isPassageEnd: isPassageEnd) * output.sampleRate ~/ 1000;
     final original = ByteData.sublistView(bytes);
     var quiet = 0;
     for (var i = samples - 1; i >= 0 && quiet < desired; i--) {

@@ -5,10 +5,14 @@ import 'package:prototype/features/listening/speech_segmenter.dart';
 void main() {
   test('preparation preserves model-compatible punctuation and whitespace', () {
     const cases = {
-      '« Bonjour ! »': 'Bonjour !',
-      'deux mots,': 'Deux mots.',
-      'une pause ;': 'Une pause.',
+      '« Bonjour ! »': '« Bonjour! »',
+      'deux mots,': 'Deux mots,',
+      'une pause ;': 'Une pause;',
       'la mer…': 'La mer…',
+      'la mer...': 'La mer…',
+      'un tiret – deux': 'Un tiret — deux.',
+      '20 - 1': '20 — 1.',
+      'peut-être': 'Peut-être.',
       '  école\u00a0\u00a0et\n\t jardin  ': 'École et jardin.',
       'l’amitié': "L'amitié.",
       'e\u0301cole 😀': 'E\u0301cole 😀.',
@@ -26,18 +30,13 @@ void main() {
       '« 21 pommes à 9 h 30 »',
       sourceOffset: 17,
     );
-    expect(map.prepared, 'Vingt-et-un pommes à neuf heures trente.');
+    expect(map.prepared, '« vingt-et-un pommes à neuf heures trente »');
     final n = map.prepared.indexOf('et-un');
     final range = map.sourceRange(n, n + 5)!;
     expect((range.start, range.end), (19, 21));
     final time = map.prepared.indexOf('heures');
     final hour = map.sourceRange(time, time + 6)!;
     expect((hour.start, hour.end), (31, 37));
-    expect(map.spans.last.inserted, isTrue);
-    expect(
-      map.sourceRange(map.prepared.length - 1, map.prepared.length),
-      isNull,
-    );
   });
   test(
     'source is preserved; Unicode, whitespace, deletion and case compose',
@@ -45,9 +44,9 @@ void main() {
       const source = '  (e\u0301cole) : l’amitié 😀  ';
       final map = PreparedTextMap.fromSource(source);
       expect(map.source, source);
-      expect(map.prepared, "E\u0301cole, l'amitié 😀.");
-      expect(map.sourceRange(0, 2)!.start, 3);
-      expect(() => map.sourceRange(1, 2), throwsArgumentError);
+      expect(map.prepared, "(e\u0301cole): l'amitié 😀.");
+      expect(map.sourceRange(1, 3)!.start, 3);
+      expect(() => map.sourceRange(2, 3), throwsArgumentError);
       final emoji = map.prepared.indexOf('😀');
       expect(() => map.sourceRange(emoji + 1, emoji + 2), throwsArgumentError);
     },
