@@ -42,6 +42,7 @@ class SpeechRequest {
     required this.bundleId,
     String? synthesisText,
     this.bookOwner,
+    this.isPassageEnd = false,
   }) : synthesisText = synthesisText ?? text {
     requireIdentifier(requestId);
     requireIdentifier(voiceId);
@@ -63,6 +64,7 @@ class SpeechRequest {
   final Locator start;
   final Locator end;
   final String text;
+  final bool isPassageEnd;
   final String synthesisText;
   final ContentKey? bookOwner;
   final String voiceId;

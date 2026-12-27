@@ -31,7 +31,10 @@ void main() {
         .toList();
     expect(parts, hasLength(1));
     expect(parts.single.source, source);
-    expect(parts.single.synthesis, source);
+    expect(
+      parts.single.synthesis,
+      'Une première phrase! Une autre phrase! Encore une phrase.',
+    );
   });
 
   test(
@@ -60,7 +63,7 @@ void main() {
   test('model-compatible whitespace and terminal punctuation retain source offsets', () {
     const source = '«  Émilie\u00a0\u00a0lit\n\tici, »';
     final map = PreparedTextMap.fromSource(source);
-    expect(map.prepared, 'Émilie lit ici.');
+    expect(map.prepared, '« Émilie lit ici, »');
     expect(map.source, source);
     final start = map.prepared.indexOf('lit');
     final range = map.sourceRange(start, start + 3)!;

@@ -155,6 +155,8 @@ class PlatformSpeechEngine implements SpeechEngine {
     voice: request.voiceId,
     text: jsonEncode([
       PreparedTextMap.version,
+      PunctuationAudio.version,
+      request.isPassageEnd,
       request.synthesisText,
       request.start.textId,
       request.start.corpusVersion,
@@ -322,7 +324,12 @@ class PlatformSpeechEngine implements SpeechEngine {
       });
       if (bytes == null) throw const AppError(ErrorCode.invalidContent);
       if (!_current(request)) return;
-      final punctuated = PunctuationAudio.apply(bytes, metadata, request.text);
+      final punctuated = PunctuationAudio.apply(
+        bytes,
+        metadata,
+        request.text,
+        isPassageEnd: request.isPassageEnd,
+      );
       key = _cacheKey(request);
       await cache.publish(key, punctuated.bytes, punctuated.output);
       // Optional metadata failure never turns valid audio into a failed synthesis.

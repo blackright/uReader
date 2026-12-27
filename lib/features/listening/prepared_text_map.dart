@@ -26,7 +26,7 @@ class PreparedTextMap {
     this.prepared,
     List<PreparedTextSpan> spans,
   ) : spans = List.unmodifiable(spans);
-  static const version = 'prepared-map-v2';
+  static const version = 'prepared-map-v3';
   final String source, prepared;
   final int sourceOffset;
   final List<PreparedTextSpan> spans;
@@ -93,13 +93,12 @@ class PreparedTextMap {
         for (final codeUnit in original.text.split(''))
           _Unit(codeUnit, original.range),
     ]) {
-      if (RegExp('["“”„«»()\\[\\]]').hasMatch(unit.text)) continue;
+      if (RegExp('[„\\[\\]]').hasMatch(unit.text)) continue;
       var text = unit.text
           .replaceAll('’', "'")
           .replaceAll('‘', "'")
-          .replaceAll(':', ',')
-          .replaceAll(';', ',');
-      // Match the model's reference preparation without losing source ranges.
+          .replaceAll('–', '—');
+      // Match Kokoro's supported French punctuation without losing source ranges.
       if (RegExp(r'^\s$').hasMatch(text)) {
         text = ' ';
         if (units.isNotEmpty && units.last.text == ' ') {
@@ -115,7 +114,29 @@ class PreparedTextMap {
           continue;
         }
       }
-      if (text == ',') {
+      if (text == '.' &&
+          units.length >= 2 &&
+          units[units.length - 1].text == '.' &&
+          units[units.length - 2].text == '.') {
+        final second = units.removeLast();
+        final first = units.removeLast();
+        units.add(
+          _Unit(
+            '…',
+            first.range == null || unit.range == null
+                ? second.range
+                : SourceSpan(first.range!.start, unit.range!.end),
+          ),
+        );
+        continue;
+      }
+      if (text == ',' ||
+          text == ';' ||
+          text == ':' ||
+          text == '.' ||
+          text == '!' ||
+          text == '?' ||
+          text == '…') {
         while (units.isNotEmpty && RegExp(r'^\s$').hasMatch(units.last.text)) {
           units.removeLast();
         }
@@ -127,6 +148,13 @@ class PreparedTextMap {
     }
     while (units.isNotEmpty && RegExp(r'^\s$').hasMatch(units.last.text)) {
       units.removeLast();
+    }
+    for (var i = 1; i + 1 < units.length; i++) {
+      if (units[i].text == '-' &&
+          units[i - 1].text == ' ' &&
+          units[i + 1].text == ' ') {
+        units[i] = _Unit('—', units[i].range);
+      }
     }
     var text = units.map((u) => u.text).join();
     if (!RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(text)) {
@@ -142,10 +170,10 @@ class PreparedTextMap {
       ),
     );
     text = units.map((u) => u.text).join();
-    if (RegExp(r'[,\-–—]$').hasMatch(text)) {
+    if (RegExp(r'-$').hasMatch(text)) {
       final terminal = units.removeLast();
       units.add(_Unit('.', terminal.range));
-    } else if (!RegExp(r'[.!?…]$').hasMatch(text)) {
+    } else if (!RegExp(r'[.,;:!?…—»”")]$').hasMatch(text)) {
       units.add(const _Unit('.', null));
     }
     final spans = <PreparedTextSpan>[];
