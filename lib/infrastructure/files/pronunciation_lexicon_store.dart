@@ -10,14 +10,17 @@ class PronunciationLexiconStore extends ChangeNotifier {
   PronunciationLexiconStore(this._file);
 
   final File _file;
-  PronunciationLexicon _lexicon = PronunciationLexicon.empty;
+  PronunciationLexicon _lexicon = PronunciationLexicon(
+    const [],
+    includeBuiltIns: true,
+  );
 
   PronunciationLexicon get lexicon => _lexicon;
   List<PronunciationRule> get rules => _lexicon.rules;
 
   Future<void> load() async {
     if (!await _file.exists()) {
-      _lexicon = PronunciationLexicon.empty;
+      _lexicon = PronunciationLexicon(const [], includeBuiltIns: true);
       notifyListeners();
       return;
     }
@@ -29,9 +32,9 @@ class PronunciationLexiconStore extends ChangeNotifier {
             (item as Map).cast<String, Object?>(),
           ),
       ];
-      _lexicon = PronunciationLexicon(loaded);
+      _lexicon = PronunciationLexicon(loaded, includeBuiltIns: true);
     } catch (_) {
-      _lexicon = PronunciationLexicon.empty;
+      _lexicon = PronunciationLexicon(const [], includeBuiltIns: true);
     }
     notifyListeners();
   }
@@ -42,7 +45,7 @@ class PronunciationLexiconStore extends ChangeNotifier {
         if (existing.id != rule.id) existing,
       rule,
     ];
-    await _save(PronunciationLexicon(next));
+    await _save(PronunciationLexicon(next, includeBuiltIns: true));
   }
 
   Future<void> setEnabled(String id, bool enabled) async {
@@ -50,7 +53,7 @@ class PronunciationLexiconStore extends ChangeNotifier {
       for (final existing in _lexicon.rules)
         if (existing.id == id) existing.copyWith(enabled: enabled) else existing,
     ];
-    await _save(PronunciationLexicon(next));
+    await _save(PronunciationLexicon(next, includeBuiltIns: true));
   }
 
   Future<void> remove(String id) async {
@@ -58,7 +61,7 @@ class PronunciationLexiconStore extends ChangeNotifier {
       for (final existing in _lexicon.rules)
         if (existing.id != id) existing,
     ];
-    await _save(PronunciationLexicon(next));
+    await _save(PronunciationLexicon(next, includeBuiltIns: true));
   }
 
   Future<void> _save(PronunciationLexicon updated) async {

@@ -4,7 +4,7 @@ import '../../domain/pronunciation_lexicon.dart';
 class FrenchTextNormalizer {
   const FrenchTextNormalizer();
 
-  static const version = 'fr-numbers-v3';
+  static const version = 'fr-numbers-v4';
   static const _months = [
     'janvier',
     'février',
@@ -31,9 +31,26 @@ class FrenchTextNormalizer {
     r'([+-]?\d{1,9}),(\d+)[ \u00a0\u202f]+euros?',
     caseSensitive: false,
   );
+  static final _romanContext = RegExp(
+    r'\b(chapitre|tome|livre|acte|scène|partie|louis|henri|napoléon|charles|françois|philippe|pie|jean|paul|benoît)[ \u00a0\u202f]+([IVX]{1,6})\b',
+    caseSensitive: false,
+  );
+  static final _romanCentury = RegExp(
+    r'\b([IVX]{1,6})(?:e|ème)[ \u00a0\u202f]+(siècle)\b',
+    caseSensitive: false,
+  );
+  static final _ordinal = RegExp(
+    r'\b(\d{1,3})(er|re|ère|e|ème)\b',
+    caseSensitive: false,
+  );
+  static final _unit = RegExp(
+    r'\b(\d{1,9})[ \u00a0\u202f]+(%|(?:km|°C)\b)',
+    caseSensitive: false,
+  );
   static final _candidate = RegExp(
     '${_date.pattern}|${_time.pattern}|${_euros.pattern}|'
-    r'Mme|M\.|Dr\.?|etc\.|[-+]?\d+(?:[.,:/-]\d+|[ \u00a0\u202f]\d{3})*%?',
+    '${_romanContext.pattern}|${_romanCentury.pattern}|${_ordinal.pattern}|${_unit.pattern}|'
+    r'Mlle|Mme|M\.|Dr\.?|Ste?\.?|n°|etc\.|[-+]?\d+(?:[.,:/-]\d+|[ \u00a0\u202f]\d{3})*%?',
     caseSensitive: false,
   );
   static final _identifier = RegExp(r'[\p{L}\p{N}_]', unicode: true);
@@ -139,9 +156,14 @@ class FrenchTextNormalizer {
   String _replace(String raw, String following) {
     final title = {
       'Mme': 'madame',
+      'Mlle': 'mademoiselle',
       'M.': 'monsieur',
       'Dr': 'docteur',
       'Dr.': 'docteur',
+      'St': 'saint',
+      'St.': 'saint',
+      'Ste': 'sainte',
+      'Ste.': 'sainte',
     }[raw];
     if (title != null) {
       return RegExp(r'^[ \u00a0\u202f]+[A-ZÀ-ÖØ-Þ]').hasMatch(following)
@@ -149,6 +171,55 @@ class FrenchTextNormalizer {
           : raw;
     }
     if (raw.toLowerCase() == 'etc.') return 'et cetera';
+    if (raw.toLowerCase() == 'n°') return 'numéro';
+    final romanCtx = _romanContext.firstMatch(raw);
+    if (romanCtx != null && romanCtx.group(0) == raw) {
+      final value = _parseRoman(romanCtx.group(2)!);
+      if (value != null) {
+        final label = romanCtx.group(1)!;
+        final spoken = value == 1 &&
+                RegExp(
+                  r'^(louis|henri|napoléon|charles|françois|philippe|pie|jean|paul|benoît)$',
+                  caseSensitive: false,
+                ).hasMatch(label)
+            ? 'premier'
+            : _number(value);
+        return '$label $spoken';
+      }
+      return raw;
+    }
+    final romanCent = _romanCentury.firstMatch(raw);
+    if (romanCent != null && romanCent.group(0) == raw) {
+      final value = _parseRoman(romanCent.group(1)!);
+      if (value != null) {
+        return '${_ordinalWord(value, feminine: false)} ${romanCent.group(2)!}';
+      }
+      return raw;
+    }
+    final ord = _ordinal.firstMatch(raw);
+    if (ord != null && ord.group(0) == raw) {
+      final n = int.tryParse(ord.group(1)!);
+      if (n != null && n >= 1 && n <= 999) {
+        final suffix = ord.group(2)!.toLowerCase();
+        return _ordinalWord(n, feminine: suffix == 're' || suffix == 'ère');
+      }
+      return raw;
+    }
+    final unitMatch = _unit.firstMatch(raw);
+    if (unitMatch != null && unitMatch.group(0) == raw) {
+      final n = int.tryParse(unitMatch.group(1)!);
+      if (n != null && n >= 0 && n <= 999999999) {
+        final u = unitMatch.group(2)!;
+        final spokenUnit = switch (u.toLowerCase()) {
+          '%' => 'pour cent',
+          'km' => n > 1 ? 'kilomètres' : 'kilomètre',
+          '°c' => n > 1 ? 'degrés Celsius' : 'degré Celsius',
+          _ => u,
+        };
+        return '${_number(n)} $spokenUnit';
+      }
+      return raw;
+    }
     final euros = _euros.firstMatch(raw);
     if (euros != null && euros.group(0) == raw) {
       if (!RegExp(r'^(0|[1-9]\d{0,8})$').hasMatch(euros.group(1)!) ||
@@ -255,6 +326,32 @@ class FrenchTextNormalizer {
     final millions = n ~/ 1000000;
     return '${_number(millions)} million${millions == 1 ? '' : 's'}'
         '${n % 1000000 == 0 ? '' : ' ${_number(n % 1000000)}'}';
+  }
+
+  static int? _parseRoman(String roman) {
+    const map = {'I': 1, 'V': 5, 'X': 10};
+    final upper = roman.toUpperCase();
+    var total = 0;
+    for (var i = 0; i < upper.length; i++) {
+      final curr = map[upper[i]];
+      if (curr == null) return null;
+      final next = i + 1 < upper.length ? (map[upper[i + 1]] ?? 0) : 0;
+      total += curr < next ? -curr : curr;
+    }
+    return total >= 1 && total <= 30 ? total : null;
+  }
+
+  static String _ordinalWord(int n, {required bool feminine}) {
+    if (n == 1) return feminine ? 'première' : 'premier';
+    var base = _number(n);
+    if (base.endsWith('cinq')) {
+      base = '${base}u';
+    } else if (base.endsWith('neuf')) {
+      base = '${base.substring(0, base.length - 1)}v';
+    } else if (base.endsWith('e')) {
+      base = base.substring(0, base.length - 1);
+    }
+    return '${base}ième';
   }
 }
 

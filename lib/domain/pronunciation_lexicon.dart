@@ -96,8 +96,10 @@ class LexiconMatch {
 
 /// Deterministic, regex-safe pronunciation lexicon for speech preparation.
 class PronunciationLexicon {
-  PronunciationLexicon(Iterable<PronunciationRule> rules)
-      : rules = List.unmodifiable(rules) {
+  PronunciationLexicon(
+    Iterable<PronunciationRule> rules, {
+    this.includeBuiltIns = false,
+  }) : rules = List.unmodifiable(rules) {
     if (this.rules.length > PronunciationRule.maxRules) {
       throw ArgumentError('Pronunciation lexicon exceeds maximum rule count');
     }
@@ -105,28 +107,60 @@ class PronunciationLexicon {
 
   static const empty = _EmptyPronunciationLexicon();
 
-  final List<PronunciationRule> rules;
+  /// Conservative built-in French pronunciation fixes for common eSpeak NG quirks.
+  /// Always lower priority than any user-defined rule (global or per-book).
+  static final List<PronunciationRule> builtInFrenchRules = List.unmodifiable([
+    PronunciationRule(
+      id: 'builtin-weekend',
+      source: 'week-end',
+      replacement: 'ouik-ènde',
+    ),
+    PronunciationRule(
+      id: 'builtin-shampooing',
+      source: 'shampooing',
+      replacement: 'champouin',
+    ),
+    PronunciationRule(
+      id: 'builtin-oignon',
+      source: 'oignon',
+      replacement: 'ognon',
+    ),
+    PronunciationRule(
+      id: 'builtin-oignons',
+      source: 'oignons',
+      replacement: 'ognons',
+    ),
+  ]);
 
-  bool get isEmpty => rules.isEmpty;
+  final List<PronunciationRule> rules;
+  final bool includeBuiltIns;
+
+  bool get isEmpty => rules.isEmpty && !includeBuiltIns;
 
   /// Active rules applicable to [bookId], ordered by deterministic priority:
-  /// 1. Book-specific user rules before global user rules
+  /// 1. Book-specific user rules before global user rules before built-in rules
   /// 2. Longer source text before shorter source text
   /// 3. Case-sensitive before case-insensitive
   /// 4. Lexicographical source then id tie-breaker
   List<PronunciationRule> effectiveRules({String? bookId}) {
-    final active = rules
+    final userActive = rules
         .where(
           (r) =>
               r.enabled &&
               (r.bookId == null || (bookId != null && r.bookId == bookId)),
         )
         .toList();
+    final combined = [
+      ...userActive,
+      if (includeBuiltIns) ...builtInFrenchRules,
+    ];
+    int tier(PronunciationRule r) {
+      if (r.id.startsWith('builtin-')) return 2;
+      return r.bookId != null ? 0 : 1;
+    }
 
-    active.sort((a, b) {
-      final scopeDiff = (a.bookId != null ? 0 : 1).compareTo(
-        b.bookId != null ? 0 : 1,
-      );
+    combined.sort((a, b) {
+      final scopeDiff = tier(a).compareTo(tier(b));
       if (scopeDiff != 0) return scopeDiff;
       final lenDiff = b.source.length.compareTo(a.source.length);
       if (lenDiff != 0) return lenDiff;
@@ -137,7 +171,7 @@ class PronunciationLexicon {
       if (srcDiff != 0) return srcDiff;
       return a.id.compareTo(b.id);
     });
-    return List.unmodifiable(active);
+    return List.unmodifiable(combined);
   }
 
   /// Deterministic cache identity for the effective active rules of [bookId].
@@ -206,6 +240,9 @@ class _EmptyPronunciationLexicon implements PronunciationLexicon {
 
   @override
   List<PronunciationRule> get rules => const [];
+
+  @override
+  bool get includeBuiltIns => false;
 
   @override
   bool get isEmpty => true;

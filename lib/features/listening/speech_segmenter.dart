@@ -11,10 +11,21 @@ class SpeechSegment {
     this.start,
     this.end, {
     this.preparedMap,
+    this.isPassageEnd = false,
   });
   final PreparedTextMap? preparedMap;
   final String source, synthesis;
   final Locator start, end;
+  final bool isPassageEnd;
+
+  SpeechSegment copyWith({bool? isPassageEnd}) => SpeechSegment(
+    source,
+    synthesis,
+    start,
+    end,
+    preparedMap: preparedMap,
+    isPassageEnd: isPassageEnd ?? this.isPassageEnd,
+  );
 }
 
 class SpeechSegmenter {
@@ -203,7 +214,7 @@ class SpeechSegmenter {
         pending = null;
       }
     }
-    if (pending != null) yield pending!;
+    if (pending != null) yield pending!.copyWith(isPassageEnd: true);
   }
 
   static String prepare(String value) => PreparedTextMap.prepare(value);

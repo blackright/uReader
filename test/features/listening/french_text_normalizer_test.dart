@@ -62,7 +62,7 @@ void main() {
     final start = result.speech.indexOf('un');
     final range = result.sourceRange(start, start + 2);
     expect(result.source.substring(range.start, range.end), '21');
-    expect(FrenchTextNormalizer.version, 'fr-numbers-v3');
+    expect(FrenchTextNormalizer.version, 'fr-numbers-v4');
   });
   test('Dates réelles et heures valides', () {
     expect(
@@ -144,6 +144,14 @@ void main() {
     expect(
       normalizer.normalize('Drive, drapeau, fichier. M.').speech,
       'Drive, drapeau, fichier. M.',
+    );
+    expect(
+      normalizer
+          .normalize(
+            'Chapitre IV : Louis XIV au XIXe siècle, 1er essai, 1re fois, 2e tour, Mlle Claire à 50 % et 12 km par 20 °C, n° 5.',
+          )
+          .speech,
+      'Chapitre quatre : Louis quatorze au dix-neuvième siècle, premier essai, première fois, deuxième tour, mademoiselle Claire à cinquante pour cent et douze kilomètres par vingt degrés Celsius, numéro cinq.',
     );
     for (final text in ['25 h', '14 h 999', '-14 h', '24h00']) {
       expect(normalizer.normalize(text).speech, text);
