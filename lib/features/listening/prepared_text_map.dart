@@ -1,6 +1,7 @@
 import 'package:characters/characters.dart';
 
 import '../../domain/paragraph_index.dart';
+import '../../domain/pronunciation_lexicon.dart';
 import '../../domain/word_alignment.dart';
 import 'french_text_normalizer.dart';
 
@@ -29,13 +30,20 @@ class PreparedTextMap {
   final String source, prepared;
   final int sourceOffset;
   final List<PreparedTextSpan> spans;
-  factory PreparedTextMap.fromSource(String source, {int sourceOffset = 0}) {
+  factory PreparedTextMap.fromSource(
+    String source, {
+    int sourceOffset = 0,
+    PronunciationLexicon? lexicon,
+    String? bookId,
+  }) {
     if (sourceOffset < 0 || sourceOffset + source.length > 8192) {
       throw ArgumentError('Invalid source bounds');
     }
     final normalized = const FrenchTextNormalizer().normalize(
       source,
       maxSourceUnits: 8192,
+      lexicon: lexicon,
+      bookId: bookId,
     );
     return PreparedTextMap.fromNormalized(
       normalized,

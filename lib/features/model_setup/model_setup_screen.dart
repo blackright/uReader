@@ -13,10 +13,12 @@ class ModelSetupScreen extends StatefulWidget {
     required this.installer,
     required this.removal,
     this.onPreview,
+    this.onOpenLexicon,
   });
   final ModelInstaller installer;
   final ModelRemovalService removal;
   final VoidCallback? onPreview;
+  final VoidCallback? onOpenLexicon;
   @override
   State<ModelSetupScreen> createState() => _ModelSetupScreenState();
 }
@@ -264,6 +266,11 @@ class _ModelSetupScreenState extends State<ModelSetupScreen> {
               'Choisissez un texte d’essai, puis lancez l’écoute avec les commandes du lecteur.',
             ),
           ],
+          if (widget.onOpenLexicon != null)
+            OutlinedButton(
+              onPressed: busy ? null : widget.onOpenLexicon,
+              child: const Text('Lexique de prononciation'),
+            ),
           OutlinedButton(
             onPressed: busy || !installer.resourcesPresent ? null : _remove,
             child: const Text('Supprimer la voix'),

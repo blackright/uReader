@@ -20,6 +20,7 @@ class AudioCache {
     required String text,
     required String normalizerVersion,
     ContentKey? owner,
+    String? lexiconVersion,
   }) => sha256
       .convert(
         utf8.encode(
@@ -29,6 +30,8 @@ class AudioCache {
             bundleDigest,
             voice,
             normalizerVersion,
+            if (lexiconVersion != null && lexiconVersion.isNotEmpty)
+              lexiconVersion,
             text,
           ]),
         ),
