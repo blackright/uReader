@@ -59,6 +59,7 @@ internal class OnnxKokoroSynthesizer(
         styles = FloatArray(values.remaining()).also { values.get(it) }
         require(styles.all { it.isFinite() })
         session = OrtSession.SessionOptions().use { options ->
+            options.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
             options.setIntraOpNumThreads(threads)
             options.setInterOpNumThreads(1)
             options.addConfigEntry("session.intra_op.allow_spinning", "0")
